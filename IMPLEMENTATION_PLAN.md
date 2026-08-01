@@ -1,0 +1,512 @@
+# AI Chatbot Backend — Full Implementation Plan
+
+> **Project**: AI-Chat-bot  
+> **Stack**: Kotlin · Ktor · Koin · Exposed ORM · PostgreSQL · JWT · OpenAI  
+> **Architecture**: Clean Architecture (Domain → Application → Infrastructure → Presentation)  
+> **Methodology**: TDD — write failing tests first, then implement  
+> **Session Date**: August 2, 2026
+
+---
+
+## Table of Contents
+
+1. [Codebase Audit](#1-codebase-audit)
+2. [Phase 1 — Package Restructure & Rename](#phase-1--package-restructure--rename)
+3. [Phase 2 — Dependency Injection (Koin)](#phase-2--dependency-injection-koin)
+4. [Phase 3 — Feature Slices (TDD)](#phase-3--feature-slices-tdd)
+5. [Phase 4 — Security, Validation & Error Handling](#phase-4--security-validation--error-handling)
+6. [Phase 5 — Vector Memory & AI Integration](#phase-5--vector-memory--ai-integration)
+7. [Phase 6 — Production Hardening](#phase-6--production-hardening)
+8. [Dependency Map](#dependency-map)
+9. [Current File Inventory](#current-file-inventory)
+
+---
+
+## 1. Codebase Audit
+
+Before any code is written, all existing files were reviewed. Below is what was found.
+
+### 1.1 `build.gradle.kts`
+- Group: `com.example` *(to be renamed)*
+- Plugins: `kotlin.jvm`, `ktor`, `kotlin.serialization`
+- Key dependencies already present:
+  - Ktor server (Netty engine, Auth JWT, Rate Limiting, Resources, Content Negotiation)
+  - `kotlinx-serialization-json`
+  - `logback-classic`
+  - `postgresql` driver
+  - `h2` (in-memory DB for tests)
+  - `flaxoos` rate limiting plugin
+
+### 1.2 `gradle/libs.versions.toml`
+| Library | Version |
+|---|---|
+| kotlin | 2.4.0 |
+| flaxoos | 2.3.0 |
+| h2 | 2.4.240 |
+| logback | 1.5.35 |
+| postgresql | 42.7.11 |
+
+### 1.3 `src/main/resources/application.yaml`
+```yaml
+ktor:
+  deployment:
+    port: 8080
+  application:
+    modules:
+      - com.example.HttpKt.configureHttp
+      - com.example.SerializationKt.configureSerialization
+      - com.example.SecurityKt.configureSecurity
+      - com.example.ResourcesKt.configureResources
+      - com.example.PostgresKt.configurePostgres
+      - com.example.RateLimitingKt.configureRateLimiting
+      - com.example.RoutingKt.configureRouting
+```
+> ⚠️ All module references must be updated whenever packages change.
+
+### 1.4 Existing Source Files
+
+| File | Purpose | Status |
+|---|---|---|
+| `main.kt` | Entry point → delegates to EngineMain | ✅ Keep as-is |
+| `Http.kt` | DefaultHeaders plugin | ✅ Keep, move package |
+| `Serialization.kt` | JSON content negotiation | ✅ Keep, move package |
+| `Security.kt` | JWT scaffold (hardcoded secret!) | ⚠️ Needs real impl |
+| `Routing.kt` | Hello World + Articles stub | 🔄 Replace with feature routes |
+| `Postgres.kt` | Raw JDBC City CRUD (placeholder) | 🔄 Replace with Exposed ORM |
+| `RateLimiting.kt` | Token bucket on `/` (cap=100, rate=10s) | ✅ Keep, refine scope |
+| `Resources.kt` | Static resources plugin | ✅ Keep, move package |
+| `Articles.kt` | Stub data class | 🔄 Will be removed |
+| `CitySchema.kt` | Raw JDBC City schema | 🔄 Replace with Exposed table |
+
+### 1.5 Existing Test
+```
+src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
+```
+
+---
+
+## Phase 1 — Package Restructure & Rename
+
+> **Goal**: Establish clean architecture folder layout and rename group to `com.codeturtle`.
+
+### Steps
+
+1. **Rename group** in `build.gradle.kts`
+   ```kotlin
+   // Before
+   group = "com.example"
+   // After
+   group = "com.codeturtle"
+   ```
+
+2. **Create package directory structure**
+   ```
+   src/main/kotlin/com/codeturtle/
+   ├── domain/
+   │   ├── model/          ← pure data classes, no framework deps
+   │   └── repository/     ← repository interfaces
+   ├── application/
+   │   └── usecase/        ← use-case classes (business logic)
+   ├── infrastructure/
+   │   ├── database/       ← Exposed tables, DatabaseFactory
+   │   └── security/       ← JWT helpers
+   └── presentation/
+       └── plugins/        ← Http, Serialization, Routing, Security, etc.
+   ```
+
+3. **Move existing files** into new packages:
+   | Old location | New location |
+   |---|---|
+   | `Http.kt` | `presentation/plugins/Http.kt` |
+   | `Serialization.kt` | `presentation/plugins/Serialization.kt` |
+   | `Security.kt` | `infrastructure/security/Security.kt` |
+   | `RateLimiting.kt` | `presentation/plugins/RateLimiting.kt` |
+   | `Resources.kt` | `presentation/plugins/Resources.kt` |
+   | `Routing.kt` | `presentation/plugins/Routing.kt` |
+   | `Postgres.kt` | `infrastructure/database/DatabaseFactory.kt` |
+
+4. **Delete stubs**: `Articles.kt`, `CitySchema.kt`
+
+5. **Update `application.yaml`** — change all module paths from `com.example.*` to `com.codeturtle.presentation.plugins.*`
+
+6. **Run tests** → `./gradlew test` must be green before proceeding.
+
+---
+
+## Phase 2 — Dependency Injection (Koin)
+
+> **Goal**: Replace manual wiring with Koin DI container.
+
+### Steps
+
+1. **Add Koin dependencies** to `build.gradle.kts`
+   ```kotlin
+   implementation("io.insert-koin:koin-ktor:3.5.6")
+   implementation("io.insert-koin:koin-logger-slf4j:3.5.6")
+   ```
+
+2. **Create `KoinModules.kt`** (`infrastructure/di/KoinModules.kt`)
+   ```kotlin
+   val appModule = module {
+       single<UserRepository> { UserRepositoryImpl(get()) }
+       single<ChatRepository> { ChatRepositoryImpl(get()) }
+       factory { SendMessageUseCase(get(), get()) }
+       factory { GetChatHistoryUseCase(get()) }
+   }
+   ```
+
+3. **Create `ApplicationModule.kt`** — Ktor module that installs Koin
+   ```kotlin
+   fun Application.configureKoin() {
+       install(Koin) {
+           slf4jLogger()
+           modules(appModule)
+       }
+   }
+   ```
+
+4. **Wire routes** to use `inject<T>()` for use-cases instead of direct instantiation.
+
+5. **Register** `configureKoin` in `application.yaml`.
+
+6. **Run tests** → must stay green.
+
+---
+
+## Phase 3 — Feature Slices (TDD)
+
+> **Goal**: Implement Auth, Chat, and Admin features test-first.
+
+### 3.1 Auth Slice
+
+#### Failing tests first
+```kotlin
+// AuthRoutesTest.kt
+@Test fun `POST register returns 201 with user id`()
+@Test fun `POST login with valid credentials returns JWT token`()
+@Test fun `POST login with wrong password returns 401`()
+@Test fun `POST register with duplicate email returns 409`()
+```
+
+#### Implementation
+- `domain/model/User.kt` — `data class User(id, email, passwordHash, role)`
+- `domain/repository/UserRepository.kt` — interface with `findByEmail`, `save`
+- `infrastructure/database/UserTable.kt` — Exposed table
+- `infrastructure/database/UserRepositoryImpl.kt`
+- `application/usecase/RegisterUseCase.kt`
+- `application/usecase/LoginUseCase.kt`
+- `presentation/routes/AuthRoutes.kt`
+
+### 3.2 Chat Slice
+
+#### Failing tests first
+```kotlin
+// ChatRoutesTest.kt
+@Test fun `POST chat sends message and returns AI reply`()
+@Test fun `GET chat-history returns paginated history`()
+@Test fun `POST chat without JWT returns 401`()
+```
+
+#### Implementation
+- `domain/model/ChatMessage.kt` — `data class ChatMessage(id, userId, role, content, timestamp)`
+- `domain/repository/ChatRepository.kt`
+- `infrastructure/database/ChatMessageTable.kt`
+- `application/usecase/SendMessageUseCase.kt` — calls OpenAI API
+- `application/usecase/GetChatHistoryUseCase.kt`
+- `presentation/routes/ChatRoutes.kt`
+
+### 3.3 Admin Slice
+
+#### Failing tests first
+```kotlin
+// AdminRoutesTest.kt
+@Test fun `GET admin-users with admin JWT returns user list`()
+@Test fun `GET admin-users with user JWT returns 403`()
+@Test fun `DELETE admin-users-id with admin JWT deletes user`()
+```
+
+#### Implementation
+- Role guard middleware — checks JWT claim `role == "admin"`
+- `application/usecase/ListUsersUseCase.kt`
+- `application/usecase/DeleteUserUseCase.kt`
+- `presentation/routes/AdminRoutes.kt`
+
+### 3.4 Rate Limit Tests
+```kotlin
+@Test fun `POST chat exceeding rate limit returns 429`()
+```
+
+### 3.5 Repository Tests (H2 in-memory)
+```kotlin
+// UserRepositoryTest.kt
+@Test fun `save and findByEmail round-trip`()
+// ChatRepositoryTest.kt
+@Test fun `save message and retrieve history ordered by timestamp`()
+```
+
+---
+
+## Phase 4 — Security, Validation & Error Handling
+
+> **Goal**: Harden the API surface.
+
+### 4.1 JWT Hardening
+- Read secret from environment variable (`JWT_SECRET`)
+- Read audience/issuer from `application.yaml`
+- Token expiry: 1 hour access, 7 day refresh
+
+```yaml
+# application.yaml additions
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: "https://codeturtle.com"
+  audience: "codeturtle-chatbot"
+  realm: "chatbot"
+```
+
+### 4.2 Centralized Error Handler
+```kotlin
+fun Application.configureErrorHandling() {
+    install(StatusPages) {
+        exception<ValidationException> { call, cause ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message))
+        }
+        exception<UnauthorizedException> { call, _ ->
+            call.respond(HttpStatusCode.Unauthorized)
+        }
+        exception<NotFoundException> { call, cause ->
+            call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message))
+        }
+        exception<Throwable> { call, cause ->
+            call.application.log.error("Unhandled exception", cause)
+            call.respond(HttpStatusCode.InternalServerError)
+        }
+    }
+}
+```
+
+### 4.3 Request Validation
+- Add `ktor-server-request-validation` plugin
+- Validate request bodies with `validate<T>` blocks
+- Return structured `400 Bad Request` with field-level errors
+
+### 4.4 Role Guards
+```kotlin
+fun Route.adminOnly(build: Route.() -> Unit): Route {
+    return authenticate("jwt") {
+        intercept(ApplicationCallPipeline.Plugins) {
+            val role = call.principal<JWTPrincipal>()
+                ?.payload?.getClaim("role")?.asString()
+            if (role != "admin") {
+                call.respond(HttpStatusCode.Forbidden)
+                finish()
+            }
+        }
+        build()
+    }
+}
+```
+
+---
+
+## Phase 5 — Vector Memory & AI Integration
+
+> **Goal**: Give the chatbot persistent, searchable conversation memory.
+
+### Architecture
+
+```
+User message
+    │
+    ▼
+EmbeddingService ──► embed(text) ──► float[]
+    │
+    ▼
+VectorStore.search(embedding, topK=5)
+    │                          │
+    ▼                          ▼
+relevant past           store new embedding
+messages                  + message text
+    │
+    ▼
+PromptBuilder: system + context + history + user message
+    │
+    ▼
+OpenAIClient.complete(prompt)
+    │
+    ▼
+response persisted + embedding stored
+```
+
+### Steps
+
+1. **Add dependencies**
+   ```kotlin
+   implementation("com.aallam.openai:openai-client:3.8.2")
+   implementation("io.ktor:ktor-client-okhttp:$ktor_version")
+   // pgvector extension (PostgreSQL side)
+   ```
+
+2. **`domain/model/Embedding.kt`**
+   ```kotlin
+   data class Embedding(val messageId: UUID, val vector: FloatArray)
+   ```
+
+3. **`domain/repository/VectorRepository.kt`**
+   ```kotlin
+   interface VectorRepository {
+       suspend fun store(messageId: UUID, vector: FloatArray)
+       suspend fun findSimilar(vector: FloatArray, topK: Int): List<ChatMessage>
+   }
+   ```
+
+4. **`infrastructure/ai/OpenAIClient.kt`** — wraps `openai-client` SDK
+
+5. **`infrastructure/ai/EmbeddingService.kt`** — calls OpenAI embeddings API
+
+6. **`infrastructure/database/VectorRepositoryImpl.kt`** — uses `pgvector` SQL extension
+
+7. **`application/usecase/SendMessageUseCase.kt`** — updated to:
+   - Embed user message
+   - Retrieve top-5 similar past messages
+   - Build context-enriched prompt
+   - Call OpenAI chat completion
+   - Store response + its embedding
+
+8. **Failing tests first**
+   ```kotlin
+   @Test fun `SendMessageUseCase injects relevant past context into prompt`()
+   @Test fun `VectorRepository stores and retrieves by cosine similarity`()
+   ```
+
+---
+
+## Phase 6 — Production Hardening
+
+> **Goal**: Make the service deployable and observable.
+
+### 6.1 Structured Logging
+- Replace plain `log.info(string)` with structured MDC fields
+- Add request-id per call via `CallId` plugin
+- Log: `userId`, `requestId`, `route`, `durationMs`, `statusCode`
+
+```kotlin
+fun Application.configureCallLogging() {
+    install(CallId) { generate { UUID.randomUUID().toString() } }
+    install(CallLogging) {
+        level = Level.INFO
+        callIdMdc("requestId")
+        mdc("userId") { call.principal<JWTPrincipal>()?.subject }
+    }
+}
+```
+
+### 6.2 Database Migrations (Flyway)
+```kotlin
+implementation("org.flywaydb:flyway-core:10.15.0")
+```
+- Migration files in `src/main/resources/db/migration/`
+  - `V1__create_users.sql`
+  - `V2__create_chat_messages.sql`
+  - `V3__add_pgvector_extension.sql`
+  - `V4__create_embeddings.sql`
+- `DatabaseFactory.kt` runs `Flyway.configure().dataSource(...).load().migrate()` on startup
+
+### 6.3 Pagination
+```kotlin
+data class PageRequest(val page: Int = 0, val size: Int = 20)
+data class Page<T>(val content: List<T>, val total: Long, val page: Int, val size: Int)
+```
+- All list endpoints accept `?page=0&size=20` query params
+
+### 6.4 Environment Profiles
+```
+src/main/resources/
+├── application.yaml          ← base config
+├── application-dev.yaml      ← dev overrides (H2, verbose logging)
+└── application-prod.yaml     ← prod overrides (PostgreSQL, structured logging)
+```
+- Active profile via `KTOR_ENV=prod` environment variable
+
+### 6.5 Health Endpoint
+```kotlin
+get("/health") {
+    call.respond(mapOf(
+        "status" to "UP",
+        "db" to dbHealthCheck(),
+        "version" to "1.0.0"
+    ))
+}
+```
+
+### 6.6 API Documentation
+- Add `ktor-openapi` or `kompendium` plugin
+- Auto-generate OpenAPI 3.0 spec at `/openapi`
+- Swagger UI at `/swagger`
+
+---
+
+## Dependency Map
+
+```
+Presentation Layer  (routes, plugins)
+        │  uses
+        ▼
+Application Layer  (use cases)
+        │  depends on interfaces from
+        ▼
+Domain Layer  (models, repository interfaces)
+        ▲  implemented by
+        │
+Infrastructure Layer  (DB, AI clients, security)
+```
+
+> ⚠️ **Rule**: Outer layers may depend on inner layers. Inner layers must NEVER import outer layers.
+
+---
+
+## Current File Inventory
+
+```
+AI-Chat-bot/
+├── build.gradle.kts              ← needs group rename + new deps
+├── gradle/libs.versions.toml     ← needs new version entries
+├── src/
+│   ├── main/
+│   │   ├── kotlin/
+│   │   │   ├── main.kt           ← keep, update package
+│   │   │   ├── Http.kt           ← move to presentation/plugins
+│   │   │   ├── Serialization.kt  ← move to presentation/plugins
+│   │   │   ├── Security.kt       ← move to infrastructure/security
+│   │   │   ├── Routing.kt        ← replace with feature routes
+│   │   │   ├── Postgres.kt       ← replace with Exposed DatabaseFactory
+│   │   │   ├── RateLimiting.kt   ← move to presentation/plugins
+│   │   │   ├── Resources.kt      ← move to presentation/plugins
+│   │   │   ├── Articles.kt       ← DELETE (stub)
+│   │   │   └── CitySchema.kt     ← DELETE (stub)
+│   │   └── resources/
+│   │       ├── application.yaml  ← update module paths each phase
+│   │       └── logback.xml       ← enhance in Phase 6
+│   └── test/
+│       └── kotlin/
+│           └── ServerTest.kt     ← must stay GREEN always
+```
+
+---
+
+## Phase Completion Checklist
+
+| Phase | Description | Status |
+|---|---|---|
+| ✅ Pre-work | Codebase audit & plan review | Done |
+| ⬜ Phase 1 | Package restructure + rename | Pending |
+| ⬜ Phase 2 | Koin DI wiring | Pending |
+| ⬜ Phase 3 | Auth + Chat + Admin TDD slices | Pending |
+| ⬜ Phase 4 | Security hardening + error handling | Pending |
+| ⬜ Phase 5 | Vector memory + OpenAI integration | Pending |
+| ⬜ Phase 6 | Production hardening | Pending |
+
+---
+
+*Say **"go phase 1"** (or any phase number) to begin implementation.*
+
