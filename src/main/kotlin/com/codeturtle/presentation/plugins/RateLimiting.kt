@@ -1,4 +1,4 @@
-package com.example
+package com.codeturtle.presentation.plugins
 
 import io.github.flaxoos.ktor.server.plugins.ratelimiter.*
 import io.github.flaxoos.ktor.server.plugins.ratelimiter.implementations.*
@@ -19,3 +19,4 @@ fun Application.configureRateLimiting() {
         }
     }
 }
+

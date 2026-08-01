@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-group = "com.example"
+group = "com.codeturtle"
 version = "1.0.0-SNAPSHOT"
 
 application {
-    mainClass = "io.ktor.server.netty.EngineMain"
+    mainClass = "com.codeturtle.MainKt"
 }
 
 kotlin {

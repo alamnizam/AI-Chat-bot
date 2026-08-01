@@ -3,10 +3,10 @@ ktor:
     port: 8080
   application:
     modules:
-      - com.example.HttpKt.configureHttp
-      - com.example.SerializationKt.configureSerialization
-      - com.example.SecurityKt.configureSecurity
-      - com.example.ResourcesKt.configureResources
-      - com.example.PostgresKt.configurePostgres
-      - com.example.RateLimitingKt.configureRateLimiting
-      - com.example.RoutingKt.configureRouting
+      - com.codeturtle.presentation.plugins.HttpKt.configureHttp
+      - com.codeturtle.presentation.plugins.SerializationKt.configureSerialization
+      - com.codeturtle.infrastructure.security.SecurityKt.configureSecurity
+      - com.codeturtle.presentation.plugins.ResourcesKt.configureResources
+      - com.codeturtle.infrastructure.database.DatabaseFactoryKt.configurePostgres
+      - com.codeturtle.presentation.plugins.RateLimitingKt.configureRateLimiting
+      - com.codeturtle.presentation.plugins.RoutingKt.configureRouting

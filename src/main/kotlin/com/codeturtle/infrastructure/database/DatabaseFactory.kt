@@ -1,4 +1,4 @@
-package com.example
+package com.codeturtle.infrastructure.database
 
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -7,6 +7,75 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.sql.Connection
 import java.sql.DriverManager
+import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
+import java.sql.Statement
+
+@Serializable
+data class City(val name: String, val population: Int)
+
+class CityService(private val connection: Connection) {
+    companion object {
+        private const val CREATE_TABLE_CITIES =
+            "CREATE TABLE CITIES (ID SERIAL PRIMARY KEY, NAME VARCHAR(255), POPULATION INT);"
+        private const val SELECT_CITY_BY_ID = "SELECT name, population FROM cities WHERE id = ?"
+        private const val INSERT_CITY = "INSERT INTO cities (name, population) VALUES (?, ?)"
+        private const val UPDATE_CITY = "UPDATE cities SET name = ?, population = ? WHERE id = ?"
+        private const val DELETE_CITY = "DELETE FROM cities WHERE id = ?"
+
+    }
+
+    init {
+        val statement = connection.createStatement()
+        statement.executeUpdate(CREATE_TABLE_CITIES)
+    }
+
+    // Create new city
+    suspend fun create(city: City): Int = withContext(Dispatchers.IO) {
+        val statement = connection.prepareStatement(INSERT_CITY, Statement.RETURN_GENERATED_KEYS)
+        statement.setString(1, city.name)
+        statement.setInt(2, city.population)
+        statement.executeUpdate()
+
+        val generatedKeys = statement.generatedKeys
+        if (generatedKeys.next()) {
+            return@withContext generatedKeys.getInt(1)
+        } else {
+            throw Exception("Unable to retrieve the id of the newly inserted city")
+        }
+    }
+
+    // Read a city
+    suspend fun read(id: Int): City = withContext(Dispatchers.IO) {
+        val statement = connection.prepareStatement(SELECT_CITY_BY_ID)
+        statement.setInt(1, id)
+        val resultSet = statement.executeQuery()
+
+        if (resultSet.next()) {
+            val name = resultSet.getString("name")
+            val population = resultSet.getInt("population")
+            return@withContext City(name, population)
+        } else {
+            throw Exception("Record not found")
+        }
+    }
+
+    // Update a city
+    suspend fun update(id: Int, city: City) = withContext(Dispatchers.IO) {
+        val statement = connection.prepareStatement(UPDATE_CITY)
+        statement.setString(1, city.name)
+        statement.setInt(2, city.population)
+        statement.setInt(3, id)
+        statement.executeUpdate()
+    }
+
+    // Delete a city
+    suspend fun delete(id: Int) = withContext(Dispatchers.IO) {
+        val statement = connection.prepareStatement(DELETE_CITY)
+        statement.setInt(1, id)
+        statement.executeUpdate()
+    }
+}
 
 fun Application.configurePostgres() {
     val dbConnection: Connection = connectToPostgres(embedded = true)
@@ -27,7 +96,7 @@ fun Application.configurePostgres() {
             try {
                 val city = cityService.read(id)
                 call.respond(HttpStatusCode.OK, city)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 call.respond(HttpStatusCode.NotFound)
             }
         }
@@ -64,7 +133,7 @@ fun Application.configurePostgres() {
  * user and password values.
  *
  *
- * @param embedded -- if [true] defaults to an embedded database for tests that runs locally in the same process.
+ * @param embedded if `true`, defaults to an embedded database for tests that runs locally in the same process.
  * In this case you don't have to provide any parameters in configuration file, and you don't have to run a process.
  *
  * @return [Connection] that represent connection to the database. Please, don't forget to close this connection when
@@ -84,3 +153,4 @@ fun Application.connectToPostgres(embedded: Boolean): Connection {
         return DriverManager.getConnection(url, user, password)
     }
 }
+

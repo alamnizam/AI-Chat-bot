@@ -1,12 +1,15 @@
-package com.example
+package com.codeturtle.presentation.plugins
 
+import io.ktor.resources.*
 import io.ktor.server.application.*
+import io.ktor.server.resources.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import io.ktor.resources.*
-import io.ktor.server.resources.*
-import io.ktor.server.resources.Resources
 import kotlinx.serialization.Serializable
+
+@Serializable
+@Resource("/articles")
+class Articles(val sort: String? = "new")
 
 fun Application.configureRouting() {
     routing {
@@ -22,3 +25,4 @@ fun Application.configureRouting() {
         }
     }
 }
+
