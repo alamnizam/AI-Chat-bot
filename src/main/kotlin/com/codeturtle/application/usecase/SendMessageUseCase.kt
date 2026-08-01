@@ -11,12 +11,21 @@ class SendMessageUseCase(
     private val userRepository: UserRepository
 ) {
     suspend fun execute(userId: String, content: String): ChatMessage {
-        val email = "$userId@local"
+        val normalizedUserId = userId.trim()
+        val normalizedContent = content.trim()
+        if (normalizedUserId.isBlank()) {
+            throw IllegalArgumentException("User ID is required")
+        }
+        if (normalizedContent.isBlank()) {
+            throw IllegalArgumentException("Message content is required")
+        }
+
+        val email = "$normalizedUserId@local"
         val existing = userRepository.findByEmail(email)
         if (existing == null) {
             userRepository.save(
                 User(
-                    id = userId,
+                    id = normalizedUserId,
                     email = email,
                     passwordHash = "phase2-placeholder"
                 )
@@ -25,9 +34,9 @@ class SendMessageUseCase(
 
         val message = ChatMessage(
             id = UUID.randomUUID().toString(),
-            userId = userId,
+            userId = normalizedUserId,
             role = "user",
-            content = content,
+            content = normalizedContent,
             timestampEpochMs = System.currentTimeMillis()
         )
         chatRepository.save(message)

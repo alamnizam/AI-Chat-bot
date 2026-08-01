@@ -1,5 +1,9 @@
 package com.codeturtle
 
+import com.codeturtle.presentation.dto.auth.LoginRequest
+import com.codeturtle.presentation.dto.auth.LoginResponse
+import com.codeturtle.presentation.dto.auth.RegisterRequest
+import com.codeturtle.presentation.dto.auth.RegisterResponse
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -11,6 +15,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class   AuthRoutesTest {
+
+    @Test
+    fun `auth dto data classes expose values`() {
+        val registerRequest = RegisterRequest(email = "dto@example.com", password = "p")
+        val registerResponse = RegisterResponse(userId = "u1")
+        val loginRequest = LoginRequest(email = "dto@example.com", password = "p")
+        val loginResponse = LoginResponse(token = "t1")
+
+        assertEquals("dto@example.com", registerRequest.email)
+        assertEquals("p", registerRequest.password)
+        assertEquals("u1", registerResponse.userId)
+        assertEquals("dto@example.com", loginRequest.email)
+        assertEquals("p", loginRequest.password)
+        assertEquals("t1", loginResponse.token)
+    }
 
     @Test
     fun `POST register returns 201 with user id`() = testApplication {
@@ -75,6 +94,44 @@ class   AuthRoutesTest {
         }
 
         assertEquals(HttpStatusCode.Conflict, response.status)
+    }
+
+    @Test
+    fun `POST register with blank password returns 400`() = testApplication {
+        application { configure() }
+
+        val response = client.post("/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"bad@example.com","password":""}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun `POST register with malformed payload returns 400 and message`() = testApplication {
+        application { configure() }
+
+        val response = client.post("/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"broken@example.com"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().isNotBlank())
+    }
+
+    @Test
+    fun `POST login with blank password returns 400 and message`() = testApplication {
+        application { configure() }
+
+        val response = client.post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"user@example.com","password":""}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("Email and password are required"))
     }
 }
 

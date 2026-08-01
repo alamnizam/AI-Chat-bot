@@ -6,18 +6,19 @@ import com.codeturtle.application.usecase.ListUsersUseCase
 import com.codeturtle.application.usecase.LoginUseCase
 import com.codeturtle.application.usecase.RegisterUseCase
 import com.codeturtle.application.usecase.SendMessageUseCase
+import com.codeturtle.presentation.dto.chat.ChatRequest
+import com.codeturtle.presentation.dto.common.ErrorResponse
 import com.codeturtle.presentation.routing.adminRoutes
 import com.codeturtle.presentation.routing.authRoutes
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
+import io.ktor.server.plugins.ContentTransformationException as KtorContentTransformationException
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import kotlinx.serialization.Serializable
 import org.koin.ktor.ext.inject
 
-@Serializable
-data class ChatRequest(val content: String)
 
 fun Application.configureRouting() {
     val registerUseCase by inject<RegisterUseCase>()
@@ -39,26 +40,47 @@ fun Application.configureRouting() {
         }
 
         authenticate("auth-jwt") {
-            post("/chat/{userId}") {
-                val userId = call.parameters["userId"] ?: return@post call.respondText(
-                    text = "Missing userId",
-                    status = io.ktor.http.HttpStatusCode.BadRequest
-                )
-                val payload = call.receive<ChatRequest>()
-                val created = sendMessageUseCase.execute(userId = userId, content = payload.content)
-                call.respond(created)
+            post("/chat/{userId?}") {
+                val userId: String? = call.parameters["userId"]?.trim()
+                if (userId.isNullOrBlank()) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing userId"))
+                    return@post
+                }
+                try {
+                    val payload = call.receive<ChatRequest>()
+                    val content = payload.content?.trim()
+                    if (content.isNullOrBlank()) {
+                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("Message content is required"))
+                        return@post
+                    }
+                    val created = sendMessageUseCase.execute(userId = userId, content = content)
+                    call.respond(created)
+                } catch (_: KtorContentTransformationException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request payload"))
+                } catch (e: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message ?: "Invalid input"))
+                }
             }
 
-            get("/chat/{userId}/history") {
-                val userId = call.parameters["userId"] ?: return@get call.respondText(
-                    text = "Missing userId",
-                    status = io.ktor.http.HttpStatusCode.BadRequest
-                )
-                val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 20
+            get("/chat/history") {
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing userId"))
+            }
+
+            get("/chat/{userId?}/history") {
+                val userId: String? = call.parameters["userId"]?.trim()
+                if (userId.isNullOrBlank()) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing userId"))
+                    return@get
+                }
+                val rawLimit = call.request.queryParameters["limit"]
+                val limit = when {
+                    rawLimit == null -> 20
+                    rawLimit.toIntOrNull() != null -> rawLimit.toInt()
+                    else -> return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid limit value"))
+                }
                 val history = getChatHistoryUseCase.execute(userId = userId, limit = limit)
                 call.respond(history)
             }
         }
     }
 }
-

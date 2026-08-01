@@ -11,6 +11,9 @@ class LoginUseCase(
 ) {
     suspend fun execute(email: String, password: String): String {
         val normalizedEmail = email.trim().lowercase()
+        if (normalizedEmail.isBlank() || password.isBlank()) {
+            throw IllegalArgumentException("Email and password are required")
+        }
         val user = userRepository.findByEmail(normalizedEmail) ?: throw InvalidCredentialsException()
         if (!passwordHasher.matches(password, user.passwordHash)) {
             throw InvalidCredentialsException()
