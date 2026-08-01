@@ -9,9 +9,9 @@ class ServerTest {
 
     @Test
     fun `test root endpoint`() = testApplication {
-        // loads default configuration
-        configure()
-        // verify server root returns 200
+        application {
+            configure()
+        }
         assertEquals(HttpStatusCode.OK, client.get("/").status)
     }
 

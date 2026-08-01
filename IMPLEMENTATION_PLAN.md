@@ -6,6 +6,8 @@
 > **Methodology**: TDD — write failing tests first, then implement  
 > **Session Date**: August 2, 2026
 
+> **Scope Correction**: This backend is for an **OpenAI-powered chat application for users**, not a city-management or article-management app. Any `City*`, `/cities`, or `Articles` code in the current codebase should be treated as **starter-template scaffolding / temporary placeholder code**, and should be removed or replaced as the chat features are implemented.
+
 ---
 
 ## Table of Contents
@@ -71,12 +73,12 @@ ktor:
 | `Http.kt` | DefaultHeaders plugin | ✅ Keep, move package |
 | `Serialization.kt` | JSON content negotiation | ✅ Keep, move package |
 | `Security.kt` | JWT scaffold (hardcoded secret!) | ⚠️ Needs real impl |
-| `Routing.kt` | Hello World + Articles stub | 🔄 Replace with feature routes |
-| `Postgres.kt` | Raw JDBC City CRUD (placeholder) | 🔄 Replace with Exposed ORM |
+| `Routing.kt` | Hello World + starter article stub | 🔄 Replace with chat/auth/admin routes |
+| `Postgres.kt` | Raw JDBC city CRUD placeholder from starter template | 🔄 Replace with chat persistence layer |
 | `RateLimiting.kt` | Token bucket on `/` (cap=100, rate=10s) | ✅ Keep, refine scope |
 | `Resources.kt` | Static resources plugin | ✅ Keep, move package |
-| `Articles.kt` | Stub data class | 🔄 Will be removed |
-| `CitySchema.kt` | Raw JDBC City schema | 🔄 Replace with Exposed table |
+| `Articles.kt` | Starter stub data class | 🔄 Remove |
+| `CitySchema.kt` | Raw JDBC city schema placeholder | 🔄 Remove; replace with real chat tables |
 
 ### 1.5 Existing Test
 ```
@@ -88,6 +90,8 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 ## Phase 1 — Package Restructure & Rename
 
 > **Goal**: Establish clean architecture folder layout and rename group to `com.codeturtle`.
+
+> **Important**: Phase 1 is structural only. Moving `Postgres.kt` into `infrastructure/database/DatabaseFactory.kt` does **not** mean city CRUD is part of the final product scope; it only preserves the app in a runnable state until real chat persistence is implemented.
 
 ### Steps
 
@@ -137,6 +141,8 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 
 > **Goal**: Replace manual wiring with Koin DI container.
 
+> **Important**: Koin wiring should prioritize **chat application services** (users, chats, messages, AI integrations). Do not expand the city placeholder into a real feature slice.
+
 ### Steps
 
 1. **Add Koin dependencies** to `build.gradle.kts`
@@ -171,11 +177,24 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 
 6. **Run tests** → must stay green.
 
+### Phase 2 boundary note
+
+- `CityService` may remain only as a temporary runnable scaffold if needed for startup stability.
+- No new product work should be added around `/cities` endpoints.
+- Any new dependency graph should be designed around upcoming chat features:
+  - `UserRepository`
+  - `ChatRepository`
+  - `SendMessageUseCase`
+  - `GetChatHistoryUseCase`
+  - OpenAI client / embedding services in later phases
+
 ---
 
 ## Phase 3 — Feature Slices (TDD)
 
 > **Goal**: Implement Auth, Chat, and Admin features test-first.
+
+> **Primary product goal**: Turn the backend into a real user chat system backed by OpenAI. This phase is where the remaining starter-template placeholders (`Articles`, `City`, `/cities`) should be fully replaced by user, chat, and message flows.
 
 ### 3.1 Auth Slice
 
@@ -214,6 +233,13 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 - `application/usecase/SendMessageUseCase.kt` — calls OpenAI API
 - `application/usecase/GetChatHistoryUseCase.kt`
 - `presentation/routes/ChatRoutes.kt`
+
+### 3.x Explicit removals from starter template
+
+- Remove `/cities` CRUD endpoints once chat persistence endpoints are in place.
+- Remove the `City`/`CityService` placeholder implementation.
+- Remove any remaining `Articles` resource/sample code not used by the chat product.
+- Ensure all persisted data models now map to **users, chats, messages, embeddings, and admin operations**.
 
 ### 3.3 Admin Slice
 
@@ -479,11 +505,11 @@ AI-Chat-bot/
 │   │   │   ├── Serialization.kt  ← move to presentation/plugins
 │   │   │   ├── Security.kt       ← move to infrastructure/security
 │   │   │   ├── Routing.kt        ← replace with feature routes
-│   │   │   ├── Postgres.kt       ← replace with Exposed DatabaseFactory
+│   │   │   ├── Postgres.kt       ← temporary DB scaffold; replace with chat persistence
 │   │   │   ├── RateLimiting.kt   ← move to presentation/plugins
 │   │   │   ├── Resources.kt      ← move to presentation/plugins
-│   │   │   ├── Articles.kt       ← DELETE (stub)
-│   │   │   └── CitySchema.kt     ← DELETE (stub)
+│   │   │   ├── Articles.kt       ← DELETE (starter stub)
+│   │   │   └── CitySchema.kt     ← DELETE (starter stub)
 │   │   └── resources/
 │   │       ├── application.yaml  ← update module paths each phase
 │   │       └── logback.xml       ← enhance in Phase 6
