@@ -1,7 +1,10 @@
+  import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(ktorLibs.plugins.ktor)
     alias(libs.plugins.kotlin.serialization)
+    jacoco
 }
 
 group = "com.codeturtle"
@@ -14,6 +17,24 @@ application {
 kotlin {
     jvmToolchain(21)
 }
+
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+tasks.named("test") {
+    finalizedBy("jacocoTestReport")
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
+    }
+}
+
 dependencies {
     implementation(libs.koin.ktor)
     implementation(libs.koin.logger.slf4j)
