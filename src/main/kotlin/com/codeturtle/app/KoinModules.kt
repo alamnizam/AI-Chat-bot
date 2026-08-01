@@ -1,18 +1,34 @@
 package com.codeturtle.app
 
 import com.codeturtle.application.usecase.GetChatHistoryUseCase
+import com.codeturtle.application.usecase.DeleteUserUseCase
+import com.codeturtle.application.usecase.ListUsersUseCase
+import com.codeturtle.application.usecase.LoginUseCase
+import com.codeturtle.application.usecase.RegisterUseCase
 import com.codeturtle.application.usecase.SendMessageUseCase
+import com.codeturtle.application.service.PasswordHasher
+import com.codeturtle.application.service.TokenIssuer
 import com.codeturtle.domain.repository.ChatRepository
 import com.codeturtle.domain.repository.UserRepository
 import com.codeturtle.infrastructure.repository.InMemoryChatRepository
 import com.codeturtle.infrastructure.repository.InMemoryUserRepository
+import com.codeturtle.infrastructure.security.JwtTokenIssuer
+import com.codeturtle.infrastructure.security.Sha256PasswordHasher
 import org.koin.dsl.module
 
 val appModule = module {
     single<UserRepository> { InMemoryUserRepository() }
     single<ChatRepository> { InMemoryChatRepository() }
+    single<PasswordHasher> { Sha256PasswordHasher() }
+    single<TokenIssuer> { JwtTokenIssuer() }
 
+    factory { RegisterUseCase(get(), get()) }
+    factory { LoginUseCase(get(), get(), get()) }
+    factory { ListUsersUseCase(get()) }
+    factory { DeleteUserUseCase(get()) }
     factory { SendMessageUseCase(get(), get()) }
     factory { GetChatHistoryUseCase(get()) }
 }
+
+
 

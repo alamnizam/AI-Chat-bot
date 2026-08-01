@@ -246,11 +246,10 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 #### Implementation
 - `domain/model/User.kt` — `data class User(id, email, passwordHash, role)`
 - `domain/repository/UserRepository.kt` — interface with `findByEmail`, `save`
-- `infrastructure/database/UserTable.kt` — Exposed table
-- `infrastructure/database/UserRepositoryImpl.kt`
+- `infrastructure/repository/InMemoryUserRepository.kt` *(current implementation)*
 - `application/usecase/RegisterUseCase.kt`
 - `application/usecase/LoginUseCase.kt`
-- `presentation/routes/AuthRoutes.kt`
+- `presentation/routing/AuthRoutes.kt`
 
 ### 3.2 Chat Slice
 
@@ -265,10 +264,10 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 #### Implementation
 - `domain/model/ChatMessage.kt` — `data class ChatMessage(id, userId, role, content, timestamp)`
 - `domain/repository/ChatRepository.kt`
-- `infrastructure/database/ChatMessageTable.kt`
-- `application/usecase/SendMessageUseCase.kt` — calls OpenAI API
+- `infrastructure/repository/InMemoryChatRepository.kt` *(current implementation)*
+- `application/usecase/SendMessageUseCase.kt` *(scaffold; OpenAI integration deferred to Phase 5)*
 - `application/usecase/GetChatHistoryUseCase.kt`
-- `presentation/routes/ChatRoutes.kt`
+- `presentation/plugins/Routing.kt` *(current chat endpoints location)*
 
 ### 3.x Explicit removals from starter template
 
@@ -295,7 +294,7 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 
 ### 3.4 Rate Limit Tests
 ```kotlin
-@Test fun `POST chat exceeding rate limit returns 429`()
+@Test fun `root endpoint eventually returns 429 when burst exceeds bucket`()
 ```
 
 ### 3.5 Repository Tests (H2 in-memory)
@@ -605,13 +604,13 @@ AI-Chat-bot/
 |---|---|---|
 | ✅ Pre-work | Codebase audit & plan review | Done |
 | ✅ Phase 1 | Package restructure + rename | Complete |
-| ⬜ Phase 2 | Koin DI wiring | Pending |
-| ⬜ Phase 3 | Auth + Chat + Admin TDD slices | Pending |
+| ✅ Phase 2 | Koin DI wiring | Complete |
+| ✅ Phase 3 | Auth + Chat + Admin TDD slices | Complete |
 | ⬜ Phase 4 | Security hardening + error handling | Pending |
 | ⬜ Phase 5 | Vector memory + OpenAI integration | Pending |
 | ⬜ Phase 6 | Production hardening | Pending |
 
 ---
 
-*Say **"go phase 1"** (or any phase number) to begin implementation.*
+*Say **"go phase 4"** to continue implementation from the next pending phase.*
 

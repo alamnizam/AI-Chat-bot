@@ -11,4 +11,3 @@ fun Application.configureKoin() {
         modules(appModule)
     }
 }
-

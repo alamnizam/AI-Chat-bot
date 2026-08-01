@@ -13,5 +13,12 @@ class InMemoryUserRepository : UserRepository {
         usersByEmail[user.email] = user
         return user
     }
+
+    override suspend fun findAll(): List<User> = usersByEmail.values.toList()
+
+    override suspend fun deleteById(id: String): Boolean {
+        val target = usersByEmail.values.firstOrNull { it.id == id } ?: return false
+        return usersByEmail.remove(target.email) != null
+    }
 }
 
