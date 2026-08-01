@@ -6,7 +6,9 @@
 > **Methodology**: TDD — write failing tests first, then implement  
 > **Session Date**: August 2, 2026
 
-> **Scope Correction**: This backend is for an **OpenAI-powered chat application for users**, not a city-management or article-management app. Any `City*`, `/cities`, or `Articles` code in the current codebase should be treated as **starter-template scaffolding / temporary placeholder code**, and should be removed or replaced as the chat features are implemented.
+> This backend is for an **OpenAI-powered chat application for users**.
+
+> **Dependency Policy**: Any new dependency added in any phase must be declared in `gradle/libs.versions.toml` first (`[versions]` + `[libraries]`) and then referenced from `build.gradle.kts` via `libs.*` aliases. Do not add inline `implementation("group:artifact:version")` entries directly in `build.gradle.kts`.
 
 ---
 
@@ -91,7 +93,11 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 
 > **Goal**: Establish clean architecture folder layout and rename group to `com.codeturtle`.
 
-> **Important**: Phase 1 is structural only. Moving `Postgres.kt` into `infrastructure/database/DatabaseFactory.kt` does **not** mean city CRUD is part of the final product scope; it only preserves the app in a runnable state until real chat persistence is implemented.
+> **Phase 1 Scope Gate (Mandatory)**: Before moving to Phase 2, remove any non-chat template artifacts (for example: `City`, `CitySchema`, `Articles`, `/cities`, or similar placeholder scaffolding). This prevents scope confusion in later phases.
+
+> **Project Goal Lock**: This project exists to build a backend for a user chat application powered by OpenAI. All phases and implementation decisions must stay aligned to that goal.
+
+> **Important**: Phase 1 is structural only. Moving `Postgres.kt` into `infrastructure/persistence/DatabaseFactory.kt` does **not** mean city CRUD is part of the final product scope; it only preserves the app in a runnable state until real chat persistence is implemented.
 
 ### Steps
 
@@ -106,16 +112,31 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 2. **Create package directory structure**
    ```
    src/main/kotlin/com/codeturtle/
+   ├── app/
+   │   ├── ApplicationModule.kt
+   │   └── KoinModules.kt
+   ├── presentation/
+   │   ├── routing/
+   │   ├── dto/
+   │   ├── mapper/
+   │   └── error/
+   ├── application/
+   │   ├── usecase/
+   │   └── service/
    ├── domain/
    │   ├── model/          ← pure data classes, no framework deps
-   │   └── repository/     ← repository interfaces
-   ├── application/
-   │   └── usecase/        ← use-case classes (business logic)
+   │   ├── repository/     ← repository interfaces
+   │   └── error/
    ├── infrastructure/
-   │   ├── database/       ← Exposed tables, DatabaseFactory
-   │   └── security/       ← JWT helpers
-   └── presentation/
-       └── plugins/        ← Http, Serialization, Routing, Security, etc.
+   │   ├── persistence/
+   │   │   ├── table/
+   │   │   ├── repository/
+   │   │   └── DatabaseFactory.kt
+   │   ├── ai/
+   │   ├── security/
+   │   ├── observability/
+   │   └── config/
+   └── presentation/plugins/  ← transitional plugin location from Phase 1
    ```
 
 3. **Move existing files** into new packages:
@@ -127,13 +148,18 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
    | `RateLimiting.kt` | `presentation/plugins/RateLimiting.kt` |
    | `Resources.kt` | `presentation/plugins/Resources.kt` |
    | `Routing.kt` | `presentation/plugins/Routing.kt` |
-   | `Postgres.kt` | `infrastructure/database/DatabaseFactory.kt` |
+   | `Postgres.kt` | `infrastructure/persistence/DatabaseFactory.kt` |
 
 4. **Delete stubs**: `Articles.kt`, `CitySchema.kt`
 
 5. **Update `application.yaml`** — change all module paths from `com.example.*` to `com.codeturtle.presentation.plugins.*`
 
 6. **Run tests** → `./gradlew test` must be green before proceeding.
+
+7. **Phase 1 exit criteria (mandatory)**
+   - No city/article template code remains in active source paths.
+   - No city/article placeholder endpoints remain in routing.
+   - The codebase direction and documentation remain focused on OpenAI-powered chat backend work.
 
 ---
 
@@ -145,13 +171,23 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
 
 ### Steps
 
-1. **Add Koin dependencies** to `build.gradle.kts`
-   ```kotlin
-   implementation("io.insert-koin:koin-ktor:3.5.6")
-   implementation("io.insert-koin:koin-logger-slf4j:3.5.6")
+1. **Add Koin dependencies via version catalog** (`gradle/libs.versions.toml`)
+   ```toml
+   [versions]
+   koin = "3.5.6"
+
+   [libraries]
+   koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
+   koin-logger-slf4j = { module = "io.insert-koin:koin-logger-slf4j", version.ref = "koin" }
    ```
 
-2. **Create `KoinModules.kt`** (`infrastructure/di/KoinModules.kt`)
+   Then reference aliases in `build.gradle.kts`:
+   ```kotlin
+   implementation(libs.koin.ktor)
+   implementation(libs.koin.logger.slf4j)
+   ```
+
+2. **Create `KoinModules.kt`** (`app/KoinModules.kt`)
    ```kotlin
    val appModule = module {
        single<UserRepository> { UserRepositoryImpl(get()) }
@@ -161,7 +197,7 @@ src/test/kotlin/ServerTest.kt  — must stay GREEN at every phase boundary
    }
    ```
 
-3. **Create `ApplicationModule.kt`** — Ktor module that installs Koin
+3. **Create `ApplicationModule.kt`** (`app/ApplicationModule.kt`) — Ktor module that installs Koin
    ```kotlin
    fun Application.configureKoin() {
        install(Koin) {
@@ -312,7 +348,7 @@ fun Application.configureErrorHandling() {
 ```
 
 ### 4.3 Request Validation
-- Add `ktor-server-request-validation` plugin
+- Add `ktor-server-request-validation` plugin via `gradle/libs.versions.toml`, then reference it from `build.gradle.kts` using the generated alias
 - Validate request bodies with `validate<T>` blocks
 - Return structured `400 Bad Request` with field-level errors
 
@@ -367,9 +403,20 @@ response persisted + embedding stored
 ### Steps
 
 1. **Add dependencies**
+   ```toml
+   [versions]
+   openai = "3.8.2"
+   # optionally pin ktor client version if not already provided by the Ktor catalog
+
+   [libraries]
+   openai-client = { module = "com.aallam.openai:openai-client", version.ref = "openai" }
+   # add ktor okhttp client alias in the catalog you use for Ktor dependencies
+   ```
+
+   Then reference aliases in `build.gradle.kts`:
    ```kotlin
-   implementation("com.aallam.openai:openai-client:3.8.2")
-   implementation("io.ktor:ktor-client-okhttp:$ktor_version")
+   implementation(libs.openai.client)
+   implementation(ktorLibs.client.okhttp)
    // pgvector extension (PostgreSQL side)
    ```
 
@@ -428,8 +475,17 @@ fun Application.configureCallLogging() {
 ```
 
 ### 6.2 Database Migrations (Flyway)
+```toml
+[versions]
+flyway = "10.15.0"
+
+[libraries]
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+```
+
+Then reference alias in `build.gradle.kts`:
 ```kotlin
-implementation("org.flywaydb:flyway-core:10.15.0")
+implementation(libs.flyway.core)
 ```
 - Migration files in `src/main/resources/db/migration/`
   - `V1__create_users.sql`
@@ -491,31 +547,54 @@ Infrastructure Layer  (DB, AI clients, security)
 
 ---
 
-## Current File Inventory
+## Target File Inventory
 
 ```
 AI-Chat-bot/
-├── build.gradle.kts              ← needs group rename + new deps
-├── gradle/libs.versions.toml     ← needs new version entries
+├── build.gradle.kts
+├── gradle/libs.versions.toml
 ├── src/
 │   ├── main/
 │   │   ├── kotlin/
-│   │   │   ├── main.kt           ← keep, update package
-│   │   │   ├── Http.kt           ← move to presentation/plugins
-│   │   │   ├── Serialization.kt  ← move to presentation/plugins
-│   │   │   ├── Security.kt       ← move to infrastructure/security
-│   │   │   ├── Routing.kt        ← replace with feature routes
-│   │   │   ├── Postgres.kt       ← temporary DB scaffold; replace with chat persistence
-│   │   │   ├── RateLimiting.kt   ← move to presentation/plugins
-│   │   │   ├── Resources.kt      ← move to presentation/plugins
-│   │   │   ├── Articles.kt       ← DELETE (starter stub)
-│   │   │   └── CitySchema.kt     ← DELETE (starter stub)
+│   │   │   └── com/codeturtle/
+│   │   │       ├── app/
+│   │   │       │   ├── ApplicationModule.kt
+│   │   │       │   └── KoinModules.kt
+│   │   │       ├── presentation/
+│   │   │       │   ├── plugins/
+│   │   │       │   ├── routing/
+│   │   │       │   ├── dto/
+│   │   │       │   ├── mapper/
+│   │   │       │   └── error/
+│   │   │       ├── application/
+│   │   │       │   ├── usecase/
+│   │   │       │   └── service/
+│   │   │       ├── domain/
+│   │   │       │   ├── model/
+│   │   │       │   ├── repository/
+│   │   │       │   └── error/
+│   │   │       └── infrastructure/
+│   │   │           ├── persistence/
+│   │   │           │   ├── table/
+│   │   │           │   ├── repository/
+│   │   │           │   └── DatabaseFactory.kt
+│   │   │           ├── ai/
+│   │   │           ├── security/
+│   │   │           ├── observability/
+│   │   │           └── config/
 │   │   └── resources/
-│   │       ├── application.yaml  ← update module paths each phase
-│   │       └── logback.xml       ← enhance in Phase 6
+│   │       ├── application.yaml
+│   │       └── logback.xml
 │   └── test/
 │       └── kotlin/
-│           └── ServerTest.kt     ← must stay GREEN always
+│           ├── AuthRoutesTest.kt
+│           ├── AdminRoutesTest.kt
+│           ├── ChatRoutesTest.kt
+│           ├── RateLimitTest.kt
+│           ├── JwtAuthTest.kt
+│           ├── UserRepositoryTest.kt
+│           ├── ChatRepositoryTest.kt
+│           └── SendMessageUseCaseTest.kt
 ```
 
 ---
@@ -525,7 +604,7 @@ AI-Chat-bot/
 | Phase | Description | Status |
 |---|---|---|
 | ✅ Pre-work | Codebase audit & plan review | Done |
-| ⬜ Phase 1 | Package restructure + rename | Pending |
+| ✅ Phase 1 | Package restructure + rename | Complete |
 | ⬜ Phase 2 | Koin DI wiring | Pending |
 | ⬜ Phase 3 | Auth + Chat + Admin TDD slices | Pending |
 | ⬜ Phase 4 | Security hardening + error handling | Pending |

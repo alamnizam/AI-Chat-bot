@@ -5,6 +5,7 @@ ktor:
     modules:
       - com.codeturtle.presentation.plugins.HttpKt.configureHttp
       - com.codeturtle.presentation.plugins.SerializationKt.configureSerialization
+      - com.codeturtle.app.ApplicationModuleKt.configureKoin
       - com.codeturtle.infrastructure.security.SecurityKt.configureSecurity
       - com.codeturtle.presentation.plugins.ResourcesKt.configureResources
       - com.codeturtle.infrastructure.database.DatabaseFactoryKt.configurePostgres

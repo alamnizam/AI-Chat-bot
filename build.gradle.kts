@@ -15,6 +15,9 @@ kotlin {
     jvmToolchain(21)
 }
 dependencies {
+    implementation(libs.koin.ktor)
+    implementation(libs.koin.logger.slf4j)
+
     implementation(ktorLibs.serialization.kotlinx.json)
     implementation(ktorLibs.server.auth)
     implementation(ktorLibs.server.auth.jwt)
