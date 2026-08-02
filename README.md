@@ -1,42 +1,189 @@
 # AI-Chat-bot
 
-This project was created using the [Ktor Project Generator](https://start.ktor.io).
+Backend service for an **OpenAI-powered chat application for users**.
 
-Here are some useful links to get you started:
+This repository contains the backend for a chat product that is being built with Kotlin and Ktor. The long-term goal is to provide a secure, test-driven, production-ready backend where users can authenticate, send chat messages, store conversation history, and later interact with OpenAI-powered features such as contextual responses and memory retrieval.
 
-* [Ktor Documentation](https://ktor.io/docs/home.html)
-* [Ktor GitHub page](https://github.com/ktorio/ktor)
-* [Ktor Slack chat](https://app.slack.com/client/T09229ZC6/C0A974TJ9). [Request an invite](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up).
+## What this project is about
 
-## Features
+- User authentication with JWT
+- Chat message submission and history retrieval
+- Admin-only user management endpoints
+- Strong request validation and structured error responses
+- Test-first development with coverage reporting
 
-Here's a list of features included in this project:
+At the moment, the project is in the backend-foundation stage:
 
-| Name                                                                                  | Description                                                                        |
-|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [Default Headers](https://start.ktor.io/p/io.ktor/server-default-headers)             | Adds a default set of headers to HTTP responses                                    |
-| [Authentication](https://start.ktor.io/p/io.ktor/server-auth)                         | Provides extension point for handling the Authorization header                     |
-| [Authentication JWT](https://start.ktor.io/p/io.ktor/server-auth-jwt)                 | Handles JSON Web Token (JWT) bearer authentication scheme                          |
-| [Resources](https://start.ktor.io/p/io.ktor/server-resources)                         | Provides type-safe routing                                                         |
-| [Call Logging](https://start.ktor.io/p/io.ktor/server-call-logging)                   | Logs client requests                                                               |
-| [Content Negotiation](https://start.ktor.io/p/io.ktor/server-content-negotiation)     | Provides automatic content conversion according to Content-Type and Accept headers |
-| [kotlinx.serialization](https://start.ktor.io/p/io.ktor/server-kotlinx-serialization) | Handles JSON serialization using kotlinx.serialization library                     |
-| [PostgreSQL](https://start.ktor.io/p/org.jetbrains/server-postgres)                   | Adds Postgres database support                                                     |
-| [Rate Limiting](https://start.ktor.io/p/io.github.flaxoos/server-rate-limiting)       | Manage request rate limiting as you see fit                                        |
+- core auth, chat, and admin flows are implemented
+- request validation and defensive input handling are in place
+- tests cover the main feature slices
+- AI completion and vector memory are planned next and are not yet active runtime features
 
-## Building & Running
+## Tech stack
 
-To build or run the project, use one of the following tasks:
+- Kotlin
+- Ktor
+- Koin
+- JWT
+- kotlinx.serialization
+- PostgreSQL driver
+- H2 for test/dev scaffolding
+- JaCoCo for coverage reporting
 
-| Task              | Description       |
-|-------------------|-------------------|
-| `./gradlew test`  | Run the tests     |
-| `./gradlew build` | Build the project |
-| `./gradlew run`   | Run the server    |
+## Project structure
 
-If the server starts successfully, you'll see the following output:
+The codebase follows a clean-architecture-style layout under `src/main/kotlin/com/codeturtle/`:
 
+```text
+app/
+presentation/
+  plugins/
+  routing/
+  dto/
+application/
+  usecase/
+  service/
+domain/
+  model/
+  repository/
+infrastructure/
+  database/
+  repository/
+  security/
 ```
-2024-12-04 14:32:45.584 [main] INFO  Application - Application started in 0.303 seconds.
-2024-12-04 14:32:45.682 [main] INFO  Application - Responding at http://0.0.0.0:8080
+
+This separation helps keep HTTP handling, business rules, domain models, and infrastructure concerns isolated.
+
+## Current capabilities
+
+### Authentication
+- Register user
+- Login user
+- JWT issuance
+- Validation for missing or invalid credentials
+
+### Chat
+- Auth-protected send-message endpoint
+- Auth-protected chat history endpoint
+- Validation for missing or malformed user input
+
+### Admin
+- Admin-only user listing
+- Admin-only user deletion
+- Role-based access checks
+
+### Quality / Safety
+- TDD-based test suite
+- Coverage reporting via JaCoCo
+- Structured error responses for invalid input and missing resources
+
+## Current API surface
+
+The backend currently exposes the following kinds of routes:
+
+### Utility
+- `GET /`
+- `GET /json/kotlinx-serialization`
+
+### Auth
+- `POST /auth/register`
+- `POST /auth/login`
+
+### Chat
+- `POST /chat/{userId?}`
+- `GET /chat/history`
+- `GET /chat/{userId}/history`
+
+### Admin
+- `GET /admin/users`
+- `DELETE /admin/users/{id}`
+
+## Input validation behavior
+
+All user-facing input is handled defensively.
+
+- Missing or blank required values return `400 Bad Request`
+- Malformed payloads return structured error responses
+- Invalid credentials return `401`
+- Unauthorized admin access returns `403`
+- Missing records return `404` where appropriate
+
+Example error shape:
+
+```json
+{
+  "message": "Missing userId"
+}
 ```
+
+## Current state of persistence and AI
+
+- Some currently implemented feature flows still use in-memory repository behavior for the active slice logic.
+- Database bootstrap exists and will be expanded in later phases.
+- OpenAI completion and vector-memory features are planned but not yet integrated into the runtime chat flow.
+
+## Running the project
+
+Use the Gradle wrapper from the project root.
+
+### Windows PowerShell
+
+```powershell
+.\gradlew.bat run
+```
+
+### Build
+
+```powershell
+.\gradlew.bat build
+```
+
+## Testing and coverage
+
+Run the full test suite:
+
+```powershell
+.\gradlew.bat test
+```
+
+Generate coverage report:
+
+```powershell
+.\gradlew.bat test jacocoTestReport
+```
+
+Coverage report output:
+
+- HTML: `build/reports/jacoco/test/html/index.html`
+- XML: `build/reports/jacoco/test/jacocoTestReport.xml`
+
+## Development approach
+
+- Test-driven development first
+- Add new dependencies through `gradle/libs.versions.toml`
+- Validate all request inputs before business logic execution
+- Keep feature work aligned with the chat-backend goal of the project
+
+## Current test coverage areas
+
+- Auth routes and auth use cases
+- Chat routes and chat use cases
+- Admin routes
+- JWT behavior
+- Rate limiting
+- In-memory repository behavior
+
+## Notes
+
+- This repository is no longer a starter-template project; it is being actively shaped into a chat backend.
+- Some implementation details still reflect incremental phase-based development and will continue to be refined.
+
+## Next planned work
+
+- JWT hardening via environment-backed config
+- Centralized `StatusPages` exception mapping
+- Reusable role-guard middleware
+- OpenAI integration
+- Vector memory retrieval
+- production readiness improvements
+
