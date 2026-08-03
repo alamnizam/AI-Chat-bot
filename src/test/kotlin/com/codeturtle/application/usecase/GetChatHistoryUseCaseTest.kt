@@ -1,6 +1,5 @@
-package com.codeturtle
+package com.codeturtle.application.usecase
 
-import com.codeturtle.application.usecase.GetChatHistoryUseCase
 import com.codeturtle.domain.model.ChatMessage
 import com.codeturtle.domain.repository.ChatRepository
 import kotlinx.coroutines.runBlocking
@@ -41,4 +40,5 @@ class GetChatHistoryUseCaseTest {
         assertEquals(100, repo.lastLimit)
     }
 }
+
 

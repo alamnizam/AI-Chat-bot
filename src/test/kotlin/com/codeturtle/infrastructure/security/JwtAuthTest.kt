@@ -1,5 +1,6 @@
-package com.codeturtle
+package com.codeturtle.infrastructure.security
 
+import com.codeturtle.configure
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -41,4 +42,5 @@ class JwtAuthTest {
         assertEquals(HttpStatusCode.OK, authorized.status)
     }
 }
+
 

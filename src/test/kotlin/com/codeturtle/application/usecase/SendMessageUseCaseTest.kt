@@ -1,6 +1,5 @@
-package com.codeturtle
+package com.codeturtle.application.usecase
 
-import com.codeturtle.application.usecase.SendMessageUseCase
 import com.codeturtle.infrastructure.repository.InMemoryChatRepository
 import com.codeturtle.infrastructure.repository.InMemoryUserRepository
 import kotlinx.coroutines.runBlocking
@@ -74,4 +73,5 @@ class SendMessageUseCaseTest {
         assertEquals("existing-u1", allUsers.first().id)
     }
 }
+
 

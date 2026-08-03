@@ -1,5 +1,6 @@
-package com.codeturtle
+package com.codeturtle.presentation.routing
 
+import com.codeturtle.configure
 import com.codeturtle.presentation.dto.auth.LoginRequest
 import com.codeturtle.presentation.dto.auth.LoginResponse
 import com.codeturtle.presentation.dto.auth.RegisterRequest
@@ -134,5 +135,6 @@ class   AuthRoutesTest {
         assertTrue(response.bodyAsText().contains("Email and password are required"))
     }
 }
+
 
 

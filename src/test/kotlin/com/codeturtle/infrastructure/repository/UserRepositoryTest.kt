@@ -1,7 +1,6 @@
-package com.codeturtle
+package com.codeturtle.infrastructure.repository
 
 import com.codeturtle.domain.model.User
-import com.codeturtle.infrastructure.repository.InMemoryUserRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,4 +20,5 @@ class UserRepositoryTest {
         assertEquals("user@example.com", found.email)
     }
 }
+
 

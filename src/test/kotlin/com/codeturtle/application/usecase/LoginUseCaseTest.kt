@@ -1,10 +1,7 @@
-package com.codeturtle
+package com.codeturtle.application.usecase
 
 import com.codeturtle.application.service.PasswordHasher
 import com.codeturtle.application.service.TokenIssuer
-import com.codeturtle.application.usecase.InvalidCredentialsException
-import com.codeturtle.application.usecase.LoginUseCase
-import com.codeturtle.application.usecase.RegisterUseCase
 import com.codeturtle.infrastructure.repository.InMemoryUserRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -87,5 +84,4 @@ class LoginUseCaseTest {
         }
     }
 }
-
 

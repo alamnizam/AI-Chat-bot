@@ -10,8 +10,10 @@ import com.codeturtle.application.service.PasswordHasher
 import com.codeturtle.application.service.TokenIssuer
 import com.codeturtle.domain.repository.ChatRepository
 import com.codeturtle.domain.repository.UserRepository
+import com.codeturtle.domain.repository.VectorRepository
 import com.codeturtle.infrastructure.repository.InMemoryChatRepository
 import com.codeturtle.infrastructure.repository.InMemoryUserRepository
+import com.codeturtle.infrastructure.repository.InMemoryVectorRepository
 import com.codeturtle.infrastructure.security.JwtTokenIssuer
 import com.codeturtle.infrastructure.security.Sha256PasswordHasher
 import org.koin.dsl.module
@@ -19,6 +21,7 @@ import org.koin.dsl.module
 val appModule = module {
     single<UserRepository> { InMemoryUserRepository() }
     single<ChatRepository> { InMemoryChatRepository() }
+    single<VectorRepository> { InMemoryVectorRepository() }
     single<PasswordHasher> { Sha256PasswordHasher() }
     single<TokenIssuer> { JwtTokenIssuer() }
 

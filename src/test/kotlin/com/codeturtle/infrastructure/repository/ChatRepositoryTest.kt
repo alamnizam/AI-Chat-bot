@@ -1,7 +1,6 @@
-package com.codeturtle
+package com.codeturtle.infrastructure.repository
 
 import com.codeturtle.domain.model.ChatMessage
-import com.codeturtle.infrastructure.repository.InMemoryChatRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,4 +21,5 @@ class ChatRepositoryTest {
         assertEquals("first", history[1].content)
     }
 }
+
 

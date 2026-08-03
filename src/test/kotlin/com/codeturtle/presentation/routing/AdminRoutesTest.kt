@@ -1,7 +1,8 @@
-package com.codeturtle
+package com.codeturtle.presentation.routing
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import com.codeturtle.configure
 import com.codeturtle.presentation.dto.admin.AdminUserResponse
 import com.codeturtle.infrastructure.security.JwtSettings
 import io.ktor.client.request.delete
@@ -110,4 +111,5 @@ class AdminRoutesTest {
         assertTrue(response.bodyAsText().contains("User not found"))
     }
 }
+
 

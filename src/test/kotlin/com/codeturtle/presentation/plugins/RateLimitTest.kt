@@ -1,5 +1,6 @@
-package com.codeturtle
+package com.codeturtle.presentation.plugins
 
+import com.codeturtle.configure
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
@@ -19,4 +20,5 @@ class RateLimitTest {
         )
     }
 }
+
 

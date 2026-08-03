@@ -1,9 +1,7 @@
-package com.codeturtle
+package com.codeturtle.presentation.plugins
 
 import com.codeturtle.application.usecase.DuplicateEmailException
 import com.codeturtle.application.usecase.InvalidCredentialsException
-import com.codeturtle.presentation.plugins.configureHttp
-import com.codeturtle.presentation.plugins.configureSerialization
 import com.codeturtle.presentation.routing.AdminRoleRequiredException
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -178,4 +176,5 @@ class HttpPluginsTest {
         assertTrue(response.bodyAsText().contains("Internal server error"))
     }
 }
+
 

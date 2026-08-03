@@ -1,9 +1,7 @@
-package com.codeturtle
+package com.codeturtle.infrastructure.security
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
-import com.codeturtle.infrastructure.security.JwtSettings
-import com.codeturtle.infrastructure.security.JwtTokenIssuer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,4 +22,5 @@ class JwtTokenIssuerTest {
         assertTrue(decoded.expiresAt.time > System.currentTimeMillis())
     }
 }
+
 

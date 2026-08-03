@@ -1,5 +1,6 @@
-package com.codeturtle
+package com.codeturtle.presentation.routing
 
+import com.codeturtle.configure
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -192,5 +193,6 @@ class ChatRoutesTest {
         assertTrue(response.bodyAsText().contains("Invalid limit value"))
     }
 }
+
 
 

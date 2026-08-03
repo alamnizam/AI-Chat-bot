@@ -1,8 +1,6 @@
-package com.codeturtle
+package com.codeturtle.application.usecase
 
 import com.codeturtle.application.service.PasswordHasher
-import com.codeturtle.application.usecase.DuplicateEmailException
-import com.codeturtle.application.usecase.RegisterUseCase
 import com.codeturtle.infrastructure.repository.InMemoryUserRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -57,5 +55,6 @@ class RegisterUseCaseTest {
         }
     }
 }
+
 
 

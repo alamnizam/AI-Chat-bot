@@ -1,6 +1,5 @@
-package com.codeturtle
+package com.codeturtle.presentation.dto.chat
 
-import com.codeturtle.presentation.dto.chat.ChatRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -11,4 +10,5 @@ class ChatRequestTest {
         assertEquals("hello", request.content)
     }
 }
+
 
