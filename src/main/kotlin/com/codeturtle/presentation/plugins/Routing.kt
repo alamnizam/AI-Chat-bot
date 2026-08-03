@@ -13,7 +13,6 @@ import com.codeturtle.presentation.routing.authRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
-import io.ktor.server.plugins.ContentTransformationException as KtorContentTransformationException
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -46,20 +45,14 @@ fun Application.configureRouting() {
                     call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing userId"))
                     return@post
                 }
-                try {
-                    val payload = call.receive<ChatRequest>()
-                    val content = payload.content?.trim()
-                    if (content.isNullOrBlank()) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("Message content is required"))
-                        return@post
-                    }
-                    val created = sendMessageUseCase.execute(userId = userId, content = content)
-                    call.respond(created)
-                } catch (_: KtorContentTransformationException) {
-                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request payload"))
-                } catch (e: IllegalArgumentException) {
-                    call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message ?: "Invalid input"))
+                val payload = call.receive<ChatRequest>()
+                val content = payload.content?.trim()
+                if (content.isNullOrBlank()) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Message content is required"))
+                    return@post
                 }
+                val created = sendMessageUseCase.execute(userId = userId, content = content)
+                call.respond(created)
             }
 
             get("/chat/history") {

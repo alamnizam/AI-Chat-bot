@@ -47,6 +47,7 @@ dependencies {
     implementation(ktorLibs.server.contentNegotiation)
     implementation(ktorLibs.server.core)
     implementation(ktorLibs.server.defaultHeaders)
+    implementation(ktorLibs.server.statusPages)
     implementation(ktorLibs.server.netty)
     implementation(ktorLibs.server.resources)
     implementation(libs.flaxoos.ktor.server.rateLimiting)

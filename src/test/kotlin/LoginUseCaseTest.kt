@@ -60,6 +60,32 @@ class LoginUseCaseTest {
             }
         }
     }
+
+    @Test
+    fun `login with blank email throws illegal argument`() {
+        runBlocking {
+            val login = LoginUseCase(InMemoryUserRepository(), FakeHasher(), FakeTokenIssuer())
+
+            val ex = assertFailsWith<IllegalArgumentException> {
+                login.execute("   ", "secret")
+            }
+
+            assertEquals("Email and password are required", ex.message)
+        }
+    }
+
+    @Test
+    fun `login with blank password throws illegal argument`() {
+        runBlocking {
+            val login = LoginUseCase(InMemoryUserRepository(), FakeHasher(), FakeTokenIssuer())
+
+            val ex = assertFailsWith<IllegalArgumentException> {
+                login.execute("user@example.com", "   ")
+            }
+
+            assertEquals("Email and password are required", ex.message)
+        }
+    }
 }
 
 

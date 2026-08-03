@@ -333,7 +333,7 @@ src/test/kotlin/
 
 > **Goal**: Harden the API surface.
 
-### 4.1 JWT Hardening *(Pending)*
+### 4.1 JWT Hardening *(Complete ✅)*
 - Read secret from environment variable (`JWT_SECRET`)
 - Read audience/issuer from `application.yaml`
 - Token expiry: 1 hour access, 7 day refresh
@@ -341,31 +341,39 @@ src/test/kotlin/
 ```yaml
 # application.yaml additions
 jwt:
-  secret: ${JWT_SECRET}
+  secret: ${?JWT_SECRET}
   issuer: "https://codeturtle.com"
   audience: "codeturtle-chatbot"
   realm: "chatbot"
+  accessTokenTtlHours: 1
+  refreshTokenTtlDays: 7
 ```
 
-### 4.2 Centralized Error Handler *(Pending)*
+### 4.2 Centralized Error Handler *(Complete ✅)*
 - Install `StatusPages` plugin for centralized exception mapping
 - `ErrorResponse` shared DTO already created at `presentation/dto/common/ErrorResponse.kt`
 
 ```kotlin
-fun Application.configureErrorHandling() {
+fun Application.configureHttp() {
     install(StatusPages) {
-        exception<ValidationException> { call, cause ->
-            call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message))
+        exception<BadRequestException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request payload"))
         }
-        exception<UnauthorizedException> { call, _ ->
-            call.respond(HttpStatusCode.Unauthorized)
+        exception<IllegalArgumentException> { call, cause ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message ?: "Invalid input"))
+        }
+        exception<DuplicateEmailException> { call, _ ->
+            call.respond(HttpStatusCode.Conflict, ErrorResponse("Email already exists"))
+        }
+        exception<InvalidCredentialsException> { call, _ ->
+            call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid email or password"))
         }
         exception<NotFoundException> { call, cause ->
-            call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message))
+            call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message ?: "Resource not found"))
         }
         exception<Throwable> { call, cause ->
             call.application.log.error("Unhandled exception", cause)
-            call.respond(HttpStatusCode.InternalServerError)
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Internal server error"))
         }
     }
 }
@@ -379,7 +387,7 @@ fun Application.configureErrorHandling() {
 - All route handlers read inputs into nullable Kotlin variables first, then validate `isNullOrBlank()` before forwarding to use cases
 - All path params read as `String?` via `call.parameters["name"]?.trim()`
 - All query params read as `String?` and parsed with `toIntOrNull()` with explicit error response
-- `ContentTransformationException` caught in routes to return structured `400` on malformed JSON
+- `BadRequestException` and `ContentTransformationException` are handled centrally via `StatusPages` to return structured `400` on malformed JSON
 - Use-cases also validate inputs defensively (`LoginUseCase`, `SendMessageUseCase`, `RegisterUseCase`)
 - `ErrorResponse` shared DTO at `presentation/dto/common/ErrorResponse.kt`
 
@@ -397,9 +405,9 @@ Complete input audit:
 | GET /chat/{userId}/history | limit | query | String? | ✅ toIntOrNull + error |
 | DELETE /admin/users/{id} | id | path | String? | ✅ isNullOrBlank |
 
-### 4.4 Role Guards *(Partially Complete)*
-- Inline role guards in `AdminRoutes.kt` already check JWT `role` claim and return `403` with `ErrorResponse`
-- Remaining: extract into reusable `adminOnly` middleware extension
+### 4.4 Role Guards *(Complete ✅)*
+- Reusable `adminOnly` middleware extension extracted to `presentation/routing/RoleGuards.kt`
+- `AdminRoutes.kt` now consumes `adminOnly` and no longer duplicates inline role checks
 
 ```kotlin
 fun Route.adminOnly(build: Route.() -> Unit): Route {
@@ -691,11 +699,11 @@ AI-Chat-bot/
 | ✅ Phase 1 | Package restructure + rename | Complete |
 | ✅ Phase 2 | Koin DI wiring | Complete |
 | ✅ Phase 3 | Auth + Chat + Admin TDD slices | Complete |
-| 🟨 Phase 4 | Security hardening + error handling | In Progress |
+| ✅ Phase 4 | Security hardening + error handling | Complete |
 | ⬜ Phase 5 | Vector memory + OpenAI integration | Pending |
 | ⬜ Phase 6 | Production hardening | Pending |
 
 ---
 
-*Say **"go phase 4"** to continue the remaining Phase 4 items (JWT hardening + centralized StatusPages error handler + adminOnly middleware).*
+*Say **"go phase 5"** to start Vector Memory + OpenAI integration.*
 

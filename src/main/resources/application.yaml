@@ -11,3 +11,12 @@ ktor:
       - com.codeturtle.infrastructure.database.DatabaseFactoryKt.configurePostgres
       - com.codeturtle.presentation.plugins.RateLimitingKt.configureRateLimiting
       - com.codeturtle.presentation.plugins.RoutingKt.configureRouting
+
+jwt:
+  secret: ${?JWT_SECRET}
+  issuer: "https://codeturtle.com"
+  audience: "codeturtle-chatbot"
+  realm: "chatbot"
+  accessTokenTtlHours: 1
+  refreshTokenTtlDays: 7
+

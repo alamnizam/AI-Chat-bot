@@ -1,6 +1,6 @@
 package com.codeturtle
 
-import com.codeturtle.app.configureKoin
+  import com.codeturtle.app.configureKoin
 import com.codeturtle.infrastructure.database.configurePostgres
 import com.codeturtle.infrastructure.security.configureSecurity
 import com.codeturtle.presentation.plugins.configureHttp

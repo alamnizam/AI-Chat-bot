@@ -7,6 +7,8 @@ import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
 
 fun Application.configureSecurity() {
+    JwtSettings.load(environment.config)
+
     authentication {
         jwt("auth-jwt") {
             realm = JwtSettings.realm
