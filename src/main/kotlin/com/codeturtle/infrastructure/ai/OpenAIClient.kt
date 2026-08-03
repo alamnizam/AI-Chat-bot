@@ -5,7 +5,7 @@ import com.codeturtle.application.service.ChatCompletionProvider
 class OpenAIClient(
     private val apiKey: String? = System.getenv("OPENAI_API_KEY"),
     private val chatModel: String = "gpt-4o-mini",
-    private val gateway: ChatCompletionGateway = OpenAIChatCompletionGateway
+    private val gateway: ChatCompletionGateway = DefaultChatCompletionGateway()
 ) : ChatCompletionProvider {
 
     override suspend fun complete(prompt: String): String {
