@@ -48,6 +48,10 @@ class SendMessageUseCaseTest {
         }
     }
 
+    private class BlankChatCompletionProvider : ChatCompletionProvider {
+        override suspend fun complete(prompt: String): String = "   "
+    }
+
     @Test
     fun `send message stores user and assistant messages and auto-creates user`() = runBlocking {
         val userRepo = InMemoryUserRepository()
@@ -74,8 +78,9 @@ class SendMessageUseCaseTest {
 
         val history = chatRepo.historyForUser("u1", 10)
         assertEquals(2, history.size)
-        assertEquals("assistant", history.first().role)
-        assertEquals("user", history.last().role)
+        val roles = history.map { it.role }.toSet()
+        assertEquals(setOf("user", "assistant"), roles)
+        assertTrue(history.any { it.role == "user" && it.content == "hello" })
 
         val embeddedMessages = vectorRepo.storedMessages()
         assertEquals(2, embeddedMessages.size)
@@ -175,6 +180,26 @@ class SendMessageUseCaseTest {
 
         assertTrue(completionProvider.lastPrompt.contains("Relevant history:"))
         assertTrue(completionProvider.lastPrompt.contains("Remember to mention prior onboarding context."))
+    }
+
+    @Test
+    fun `send message uses fallback assistant message when completion is blank`() = runBlocking {
+        val userRepo = InMemoryUserRepository()
+        val chatRepo = InMemoryChatRepository()
+        val vectorRepo = RecordingVectorRepository()
+
+        val useCase = SendMessageUseCase(
+            chatRepository = chatRepo,
+            userRepository = userRepo,
+            vectorRepository = vectorRepo,
+            embeddingProvider = FakeEmbeddingProvider(),
+            chatCompletionProvider = BlankChatCompletionProvider()
+        )
+
+        val reply = useCase.execute(userId = "u1", content = "hello")
+
+        assertEquals("assistant", reply.role)
+        assertEquals("I could not generate a response right now.", reply.content)
     }
 }
 

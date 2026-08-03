@@ -1,5 +1,6 @@
 [versions]
 flaxoos = "2.3.0"
+flyway = "10.15.0"
 h2 = "2.4.240"
 koin = "3.5.6"
 kotlin = "2.4.0"
@@ -9,6 +10,7 @@ postgresql = "42.7.11"
 
 [libraries]
 flaxoos-ktor-server-rateLimiting = { module = "io.github.flaxoos:ktor-server-rate-limiting", version.ref = "flaxoos" }
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 h2database-h2 = { module = "com.h2database:h2", version.ref = "h2" }
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
 koin-logger-slf4j = { module = "io.insert-koin:koin-logger-slf4j", version.ref = "koin" }

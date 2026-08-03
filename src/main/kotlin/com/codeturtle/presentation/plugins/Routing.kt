@@ -34,6 +34,15 @@ fun Application.configureRouting() {
         get("/") {
             call.respondText("Hello, World!")
         }
+
+        get("/health") {
+            call.respond(mapOf(
+                "status" to "UP",
+                "version" to "1.0.0",
+                "timestamp" to System.currentTimeMillis()
+            ))
+        }
+
         get("/json/kotlinx-serialization") {
             call.respond(mapOf("hello" to "world"))
         }

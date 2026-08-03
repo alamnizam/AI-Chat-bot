@@ -10,8 +10,19 @@ import io.ktor.server.plugins.*
 import io.ktor.server.plugins.defaultheaders.*
 import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.response.*
+import org.slf4j.event.Level
+import io.ktor.server.plugins.calllogging.*
+import java.util.*
 
 fun Application.configureHttp() {
+    install(CallLogging) {
+        level = Level.INFO
+        mdc("requestId") { UUID.randomUUID().toString() }
+        mdc("userId") { call ->
+            call.request.headers["Authorization"]?.take(10) ?: "anonymous"
+        }
+    }
+
     install(DefaultHeaders) {
         header("X-Engine", "Ktor") // will send this header with each response
     }

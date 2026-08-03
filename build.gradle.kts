@@ -53,6 +53,7 @@ dependencies {
     implementation(ktorLibs.server.resources)
     implementation(libs.openai.client)
     implementation(libs.flaxoos.ktor.server.rateLimiting)
+    implementation(libs.flyway.core)
     implementation(libs.h2database.h2)
     implementation(libs.logback.classic)
     implementation(libs.postgresql)

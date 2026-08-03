@@ -1,13 +1,11 @@
 package com.codeturtle.infrastructure.ai
 
-import com.aallam.openai.api.embedding.EmbeddingRequest
-import com.aallam.openai.api.model.ModelId
-import com.aallam.openai.client.OpenAI
 import com.codeturtle.application.service.EmbeddingProvider
 
 class EmbeddingService(
     private val apiKey: String? = System.getenv("OPENAI_API_KEY"),
-    private val embeddingModel: String = "text-embedding-3-small"
+    private val embeddingModel: String = "text-embedding-3-small",
+    private val gateway: EmbeddingGateway = OpenAIEmbeddingGateway
 ) : EmbeddingProvider {
 
     override suspend fun embed(text: String): FloatArray {
@@ -22,19 +20,8 @@ class EmbeddingService(
         }
 
         return runCatching {
-            val openAI = OpenAI(token)
-            try {
-                val response = openAI.embeddings(
-                    request = EmbeddingRequest(
-                        model = ModelId(embeddingModel),
-                        input = listOf(normalizedText)
-                    )
-                )
-                response.embeddings.firstOrNull()?.embedding?.map { it.toFloat() }?.toFloatArray()
-                    ?: fallbackEmbedding(normalizedText)
-            } finally {
-                openAI.close()
-            }
+            gateway.fetch(token, embeddingModel, normalizedText)
+                ?: fallbackEmbedding(normalizedText)
         }.getOrElse {
             fallbackEmbedding(normalizedText)
         }
@@ -52,4 +39,3 @@ class EmbeddingService(
         return buckets
     }
 }
-

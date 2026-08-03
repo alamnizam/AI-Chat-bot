@@ -1,15 +1,31 @@
 package com.codeturtle.infrastructure.database
 
- import io.ktor.server.application.*
+import io.ktor.server.application.*
+import org.flywaydb.core.Flyway
 import java.sql.Connection
 import java.sql.DriverManager
 
 fun Application.configurePostgres() {
     // Phase alignment: keep DB bootstrap only; chat persistence will replace template city CRUD.
     val dbConnection: Connection = connectToPostgres(embedded = true)
+
+    // Run database migrations
+    runMigrations(dbConnection)
+
     monitor.subscribe(ApplicationStopped) {
         dbConnection.close()
     }
+}
+
+/**
+ * Runs Flyway database migrations
+ */
+fun runMigrations(connection: Connection) {
+    val flyway = Flyway.configure()
+        .dataSource(connection.metaData.url, connection.metaData.userName, "")
+        .locations("classpath:db/migration")
+        .load()
+    flyway.migrate()
 }
 
 /**
