@@ -12,6 +12,8 @@
 
 > **Testing & Coverage Policy**: For every feature implemented in any phase — write failing tests first (TDD), implement the feature, then verify that the feature achieves **100% line coverage** for all new production files. All user-facing inputs (path params, query params, body fields) must be typed as nullable in DTOs and validated with explicit null/blank checks before use. Run `./gradlew test jacocoTestReport` after each feature slice to confirm coverage.
 
+> **Structure Sync Policy**: Test package/file structure must always mirror production code structure. If source folders/packages are moved or renamed, matching test folders/packages and this implementation plan must be updated in the same change.
+
 ---
 
 ## Table of Contents
@@ -92,19 +94,34 @@ ktor:
 ### 1.5 Current Test Suite
 ```
 src/test/kotlin/
-├── AuthRoutesTest.kt
-├── AdminRoutesTest.kt
-├── ChatRoutesTest.kt
-├── ChatRequestTest.kt
-├── RateLimitTest.kt
-├── JwtAuthTest.kt
-├── JwtTokenIssuerTest.kt
-├── UserRepositoryTest.kt
-├── ChatRepositoryTest.kt
-├── RegisterUseCaseTest.kt
-├── LoginUseCaseTest.kt
-├── SendMessageUseCaseTest.kt
-└── GetChatHistoryUseCaseTest.kt
+└── com/codeturtle/
+    ├── application/usecase/
+    │   ├── RegisterUseCaseTest.kt
+    │   ├── LoginUseCaseTest.kt
+    │   ├── SendMessageUseCaseTest.kt
+    │   └── GetChatHistoryUseCaseTest.kt
+    ├── infrastructure/repository/
+    │   ├── UserRepositoryTest.kt
+    │   ├── ChatRepositoryTest.kt
+    │   └── VectorRepositoryTest.kt
+    ├── infrastructure/database/
+    │   └── VectorRepositoryImplTest.kt
+    ├── infrastructure/ai/
+    │   ├── OpenAIClientTest.kt
+    │   └── EmbeddingServiceTest.kt
+    ├── infrastructure/security/
+    │   ├── JwtAuthTest.kt
+    │   └── JwtTokenIssuerTest.kt
+    └── presentation/
+        ├── routing/
+        │   ├── AuthRoutesTest.kt
+        │   ├── AdminRoutesTest.kt
+        │   └── ChatRoutesTest.kt
+        ├── plugins/
+        │   ├── HttpPluginsTest.kt
+        │   └── RateLimitTest.kt
+        └── dto/chat/
+            └── ChatRequestTest.kt
 ```
 
 ---
@@ -486,7 +503,7 @@ response persisted + embedding stored
 
 ### Steps
 
-1. **Add dependencies**
+1. **Add dependencies** *(Complete ✅)*
    ```toml
    [versions]
    openai = "3.8.2"
@@ -504,12 +521,12 @@ response persisted + embedding stored
    // pgvector extension (PostgreSQL side)
    ```
 
-2. **`domain/model/Embedding.kt`**
+2. **`domain/model/Embedding.kt`** *(Complete ✅)*
    ```kotlin
    data class Embedding(val messageId: UUID, val vector: FloatArray)
    ```
 
-3. **`domain/repository/VectorRepository.kt`**
+3. **`domain/repository/VectorRepository.kt`** *(Complete ✅)*
    ```kotlin
    interface VectorRepository {
        suspend fun store(messageId: UUID, vector: FloatArray)
@@ -517,23 +534,25 @@ response persisted + embedding stored
    }
    ```
 
-4. **`infrastructure/ai/OpenAIClient.kt`** — wraps `openai-client` SDK
+4. **`infrastructure/ai/OpenAIClient.kt`** *(Complete ✅)* — wraps `openai-client` SDK with safe fallback when `OPENAI_API_KEY` is missing
 
-5. **`infrastructure/ai/EmbeddingService.kt`** — calls OpenAI embeddings API
+5. **`infrastructure/ai/EmbeddingService.kt`** *(Complete ✅)* — calls OpenAI embeddings API with deterministic fallback for local/dev runs without API key
 
-6. **`infrastructure/database/VectorRepositoryImpl.kt`** — uses `pgvector` SQL extension
+6. **`infrastructure/database/VectorRepositoryImpl.kt`** *(Complete ✅)* — uses `pgvector` SQL extension when available and falls back to in-memory vector storage when unavailable
 
-7. **`application/usecase/SendMessageUseCase.kt`** — updated to:
+7. **`application/usecase/SendMessageUseCase.kt`** *(Complete ✅)* — updated to:
    - Embed user message
    - Retrieve top-5 similar past messages
    - Build context-enriched prompt
    - Call OpenAI chat completion
    - Store response + its embedding
 
-8. **Failing tests first**
+8. **Failing tests first** *(Complete ✅)*
    ```kotlin
    @Test fun `SendMessageUseCase injects relevant past context into prompt`()
    @Test fun `VectorRepository stores and retrieves by cosine similarity`()
+   @Test fun `OpenAIClient falls back when API key is missing`()
+   @Test fun `EmbeddingService returns deterministic fallback vector when API key is missing`()
    ```
 
 ---
@@ -674,19 +693,34 @@ AI-Chat-bot/
 │   │       └── logback.xml
 │   └── test/
 │       └── kotlin/
-│           ├── AuthRoutesTest.kt
-│           ├── AdminRoutesTest.kt
-│           ├── ChatRoutesTest.kt
-│           ├── ChatRequestTest.kt
-│           ├── RateLimitTest.kt
-│           ├── JwtAuthTest.kt
-│           ├── JwtTokenIssuerTest.kt
-│           ├── UserRepositoryTest.kt
-│           ├── ChatRepositoryTest.kt
-│           ├── RegisterUseCaseTest.kt
-│           ├── LoginUseCaseTest.kt
-│           ├── SendMessageUseCaseTest.kt
-│           └── GetChatHistoryUseCaseTest.kt
+│           └── com/codeturtle/
+│               ├── application/usecase/
+│               │   ├── RegisterUseCaseTest.kt
+│               │   ├── LoginUseCaseTest.kt
+│               │   ├── SendMessageUseCaseTest.kt
+│               │   └── GetChatHistoryUseCaseTest.kt
+│               ├── infrastructure/repository/
+│               │   ├── UserRepositoryTest.kt
+│               │   ├── ChatRepositoryTest.kt
+│               │   └── VectorRepositoryTest.kt
+│               ├── infrastructure/database/
+│               │   └── VectorRepositoryImplTest.kt
+│               ├── infrastructure/ai/
+│               │   ├── OpenAIClientTest.kt
+│               │   └── EmbeddingServiceTest.kt
+│               ├── infrastructure/security/
+│               │   ├── JwtAuthTest.kt
+│               │   └── JwtTokenIssuerTest.kt
+│               └── presentation/
+│                   ├── routing/
+│                   │   ├── AuthRoutesTest.kt
+│                   │   ├── AdminRoutesTest.kt
+│                   │   └── ChatRoutesTest.kt
+│                   ├── plugins/
+│                   │   ├── HttpPluginsTest.kt
+│                   │   └── RateLimitTest.kt
+│                   └── dto/chat/
+│                       └── ChatRequestTest.kt
 ```
 
 ---
@@ -700,10 +734,10 @@ AI-Chat-bot/
 | ✅ Phase 2 | Koin DI wiring | Complete |
 | ✅ Phase 3 | Auth + Chat + Admin TDD slices | Complete |
 | ✅ Phase 4 | Security hardening + error handling | Complete |
-| 🟨 Phase 5 | Vector memory + OpenAI integration | In Progress |
+| ✅ Phase 5 | Vector memory + OpenAI integration | Complete |
 | ⬜ Phase 6 | Production hardening | Pending |
 
 ---
 
-*Say **"go phase 5"** to start Vector Memory + OpenAI integration.*
+*Say **"go phase 6"** to start Production Hardening.*
 
