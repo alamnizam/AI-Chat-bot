@@ -1,0 +1,32 @@
+ktor:
+  deployment:
+    port: 8080
+    watch:
+      - classes
+      - resources
+
+logging:
+  level: "DEBUG"
+  pattern: "%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n"
+
+database:
+  type: "h2"
+  driver: "org.h2.Driver"
+  url: "jdbc:h2:mem:dev;DB_CLOSE_DELAY=-1;MODE=PostgreSQL"
+  user: "root"
+  password: ""
+  hikari:
+    maximumPoolSize: 5
+    minimumIdle: 1
+    connectionTimeout: 20000
+    idleTimeout: 300000
+    maxLifetime: 900000
+
+jwt:
+  secret: "dev-secret-key-change-in-production"
+  accessTokenTtlHours: 24
+  refreshTokenTtlDays: 30
+
+app:
+  environment: "development"
+

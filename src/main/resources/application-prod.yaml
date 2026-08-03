@@ -1,0 +1,36 @@
+ktor:
+  deployment:
+    port: 8080
+    sslPort: 8443
+    ssl: false
+    automaticReload: false
+
+logging:
+  level: "INFO"
+  pattern: "%d{ISO_8601} %-5level %logger{36} - %msg%n"
+
+database:
+  type: "postgresql"
+  driver: "org.postgresql.Driver"
+  url: ${?DATABASE_URL}
+  user: ${?DATABASE_USER}
+  password: ${?DATABASE_PASSWORD}
+  hikari:
+    maximumPoolSize: 20
+    minimumIdle: 5
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+
+jwt:
+  secret: ${?JWT_SECRET}
+  accessTokenTtlHours: 1
+  refreshTokenTtlDays: 7
+
+app:
+  environment: "production"
+
+flyway:
+  locations: "classpath:db/migration"
+  baseline-on-migrate: true
+
